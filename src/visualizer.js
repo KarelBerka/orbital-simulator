@@ -72,8 +72,8 @@ export class OrbitalVisualizer {
         this.axesHelper.material.renderOrder = 1;
         this.scene.add(this.axesHelper);
         
-        // Nastavení automatické rotace kamery
-        this.autoRotate = true;
+        // Nastavení automatické rotace kamery (ve výchozím stavu vypnuto)
+        this.autoRotate = false;
 
         // Inicializace jádra/jader atomů (pulzující barevné koule s realistickým výchozím poloměrem)
         this.nucleiGroup = new THREE.Group();

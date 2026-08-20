@@ -478,6 +478,7 @@ function setupThreeControls() {
         visualizer.toggleAxes(e.target.checked);
     });
     
+    visualizer.autoRotate = toggleAutorotate.checked;
     toggleAutorotate.addEventListener('change', (e) => {
         visualizer.autoRotate = e.target.checked;
     });
