@@ -161,6 +161,8 @@ export class OrbitalVisualizer {
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             linewidth: 1.5
+        });
+        
         this.contourLines = new THREE.LineSegments(this.contourGeometry, this.contourMaterial);
         this.scene.add(this.contourLines);
 

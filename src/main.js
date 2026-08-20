@@ -107,8 +107,6 @@ const TRANSLATIONS = {
         'theory-para-mol': 'Vlnová funkce molekulového orbitalu $\\psi_{MO}$ vzniká lineární kombinací atomových orbitalů $\\psi_A$ a $\\psi_B$. Pravděpodobnost výskytu elektronu je $|\\psi_{MO}|^2$.',
         'mol-type-label': 'Typ orbitalu:',
         'mol-nodes-a-label': 'Uzlové plochy atomu A ($n-1$):',
-        'mol-type-label': 'Typ orbitalu:',
-        'mol-nodes-a-label': 'Uzlové plochy atomu A ($n-1$):',
         'mol-nodes-b-label': 'Uzlové plochy atomu B ($n-1$):',
         'mol-nodal-plane-label': 'Uzlová rovina mezi jádry (z = 0):',
         'mo-display-mode-label': 'Zobrazení MO a zdrojových AO',
