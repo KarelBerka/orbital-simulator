@@ -51,6 +51,7 @@ export class OrbitalVisualizer {
         this.controls.dampingFactor = 0.05;
         this.controls.maxDistance = 300;
         this.controls.minDistance = 5;
+        this.controls.autoRotateSpeed = 1.5;
 
         // Světla (pro případné budoucí mesh prvky)
         const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
@@ -459,20 +460,19 @@ export class OrbitalVisualizer {
     animate() {
         requestAnimationFrame(() => this.animate());
 
-        // Automatické otáčení scény (synchronizované pro body, čáry kontur i jádra)
-        if (this.autoRotate) {
-            this.pointCloud.rotation.y += 0.002;
-            if (this.contourLines) {
-                this.contourLines.rotation.y = this.pointCloud.rotation.y;
-            }
-            this.nucleiGroup.rotation.y = this.pointCloud.rotation.y;
-        } else {
-            this.pointCloud.rotation.y = 0;
-            if (this.contourLines) {
-                this.contourLines.rotation.y = 0;
-            }
-            this.nucleiGroup.rotation.y = 0;
+        // Automatické otáčení celé 3D scény (kamera obíhá kolem celého světa: orbital, AO složky, jádra, osy, mřížka)
+        this.controls.autoRotate = this.autoRotate;
+        this.controls.update();
+
+        // Udržujeme nulovou lokální rotaci objektů, aby celá scéna zůstala v jediné kartézské soustavě
+        this.pointCloud.rotation.y = 0;
+        if (this.contourLines) {
+            this.contourLines.rotation.y = 0;
         }
+        if (this.aoContourLines) {
+            this.aoContourLines.rotation.y = 0;
+        }
+        this.nucleiGroup.rotation.y = 0;
 
         // Pulzující animace pevného jádra
         if (this.nucleiVisible) {
