@@ -107,8 +107,14 @@ const TRANSLATIONS = {
         'theory-para-mol': 'Vlnová funkce molekulového orbitalu $\\psi_{MO}$ vzniká lineární kombinací atomových orbitalů $\\psi_A$ a $\\psi_B$. Pravděpodobnost výskytu elektronu je $|\\psi_{MO}|^2$.',
         'mol-type-label': 'Typ orbitalu:',
         'mol-nodes-a-label': 'Uzlové plochy atomu A ($n-1$):',
+        'mol-type-label': 'Typ orbitalu:',
+        'mol-nodes-a-label': 'Uzlové plochy atomu A ($n-1$):',
         'mol-nodes-b-label': 'Uzlové plochy atomu B ($n-1$):',
-        'mol-nodal-plane-label': 'Uzlová rovina mezi jádry (z = 0):'
+        'mol-nodal-plane-label': 'Uzlová rovina mezi jádry (z = 0):',
+        'mo-display-mode-label': 'Zobrazení MO a zdrojových AO',
+        'mo-display-mo-only': 'Pouze MO',
+        'mo-display-both': 'MO + AO',
+        'mo-display-ao-only': 'Pouze AO'
     },
     en: {
         'title': '3D Quantum Orbital Simulator (Hydrogen & LCAO)',
@@ -185,7 +191,11 @@ const TRANSLATIONS = {
         'mol-type-label': 'Orbital type:',
         'mol-nodes-a-label': 'Nodal surfaces of atom A ($n-1$):',
         'mol-nodes-b-label': 'Nodal surfaces of atom B ($n-1$):',
-        'mol-nodal-plane-label': 'Nodal plane between nuclei (z = 0):'
+        'mol-nodal-plane-label': 'Nodal plane between nuclei (z = 0):',
+        'mo-display-mode-label': 'MO & Source AOs Display',
+        'mo-display-mo-only': 'MO Only',
+        'mo-display-both': 'MO + AOs',
+        'mo-display-ao-only': 'AOs Only'
     }
 };
 
@@ -212,6 +222,7 @@ let molDistance = 4.0;
 let molCombination = 'bonding'; // 'bonding' nebo 'antibonding'
 let molBondType = 'custom'; // 'custom', 'single', 'double', 'triple', 'quadruple'
 let activeMOComponents = new Set(['custom']);
+let moDisplayMode = 'mo_only'; // 'mo_only', 'mo_and_ao', 'ao_only'
 
 // Elementy UI (původní atomové)
 const selectN = document.getElementById('select-n');
@@ -367,11 +378,72 @@ function getMultiOrbitalBondData(x, y, z) {
     };
 }
 
+function getConstituentAOWaveFunction(x, y, z) {
+    const d = molDistance;
+    let psiA = 0;
+    let psiB = 0;
+    
+    for (let compKey of activeMOComponents) {
+        let nA = 1, lA = 0, mA = 0;
+        let nB = 1, lB = 0, mB = 0;
+        if (compKey === 'sigma_1s') { nA = 1; lA = 0; mA = 0; nB = 1; lB = 0; mB = 0; }
+        else if (compKey === 'sigma_2pz') { nA = 2; lA = 1; mA = 0; nB = 2; lB = 1; mB = 0; }
+        else if (compKey === 'pi_2px') { nA = 2; lA = 1; mA = 1; nB = 2; lB = 1; mB = 1; }
+        else if (compKey === 'pi_2py') { nA = 2; lA = 1; mA = -1; nB = 2; lB = 1; mB = -1; }
+        else if (compKey === 'sigma_3dz2') { nA = 3; lA = 2; mA = 0; nB = 3; lB = 2; mB = 0; }
+        else if (compKey === 'pi_3dxz') { nA = 3; lA = 2; mA = 1; nB = 3; lB = 2; mB = 1; }
+        else if (compKey === 'pi_3dyz') { nA = 3; lA = 2; mA = -1; nB = 3; lB = 2; mB = -1; }
+        else if (compKey === 'delta_3dxy') { nA = 3; lA = 2; mA = -2; nB = 3; lB = 2; mB = -2; }
+        else if (compKey === 'custom') {
+            nA = molN_A; lA = molL_A; mA = molM_A;
+            nB = molN_B; lB = molL_B; mB = molM_B;
+        }
+        
+        psiA += waveFunction(nA, lA, mA, x, y, z + d / 2, molZ_A);
+        psiB += waveFunction(nB, lB, mB, x, y, z - d / 2, molZ_B);
+    }
+    
+    return z < 0 ? psiA : psiB;
+}
+
+function getConstituentAODensity(x, y, z) {
+    const d = molDistance;
+    let sumPA = 0;
+    let sumPB = 0;
+    
+    for (let compKey of activeMOComponents) {
+        let nA = 1, lA = 0, mA = 0;
+        let nB = 1, lB = 0, mB = 0;
+        if (compKey === 'sigma_1s') { nA = 1; lA = 0; mA = 0; nB = 1; lB = 0; mB = 0; }
+        else if (compKey === 'sigma_2pz') { nA = 2; lA = 1; mA = 0; nB = 2; lB = 1; mB = 0; }
+        else if (compKey === 'pi_2px') { nA = 2; lA = 1; mA = 1; nB = 2; lB = 1; mB = 1; }
+        else if (compKey === 'pi_2py') { nA = 2; lA = 1; mA = -1; nB = 2; lB = 1; mB = -1; }
+        else if (compKey === 'sigma_3dz2') { nA = 3; lA = 2; mA = 0; nB = 3; lB = 2; mB = 0; }
+        else if (compKey === 'pi_3dxz') { nA = 3; lA = 2; mA = 1; nB = 3; lB = 2; mB = 1; }
+        else if (compKey === 'pi_3dyz') { nA = 3; lA = 2; mA = -1; nB = 3; lB = 2; mB = -1; }
+        else if (compKey === 'delta_3dxy') { nA = 3; lA = 2; mA = -2; nB = 3; lB = 2; mB = -2; }
+        else if (compKey === 'custom') {
+            nA = molN_A; lA = molL_A; mA = molM_A;
+            nB = molN_B; lB = molL_B; mB = molM_B;
+        }
+        
+        const wA = waveFunction(nA, lA, mA, x, y, z + d / 2, molZ_A);
+        const wB = waveFunction(nB, lB, mB, x, y, z - d / 2, molZ_B);
+        sumPA += wA * wA;
+        sumPB += wB * wB;
+    }
+    
+    return sumPA + sumPB;
+}
+
 // Pomocné funkce pro vlnové funkce a pravděpodobnosti v závislosti na režimu (Atomový vs LCAO)
 function getActiveWaveFunction(x, y, z) {
     if (currentMode === 'atomic') {
         return waveFunction(currentN, currentL, currentM, x, y, z, currentZ);
     } else {
+        if (moDisplayMode === 'ao_only') {
+            return getConstituentAOWaveFunction(x, y, z);
+        }
         return getMultiOrbitalBondData(x, y, z).effectivePsi;
     }
 }
@@ -380,6 +452,9 @@ function getActiveProbabilityDensity(x, y, z) {
     if (currentMode === 'atomic') {
         return probabilityDensity(currentN, currentL, currentM, x, y, z, currentZ);
     } else {
+        if (moDisplayMode === 'ao_only') {
+            return getConstituentAODensity(x, y, z);
+        }
         return getMultiOrbitalBondData(x, y, z).totalP;
     }
 }
@@ -641,6 +716,17 @@ function setupPhysicsControls() {
             }
             
             syncUIComponentButtons();
+            updateMolecularOrbitalState();
+        });
+    });
+
+    // Tlačítka režimu zobrazení MO / AO (Pouze MO, MO + AO, Pouze AO)
+    const moDisplayButtons = document.querySelectorAll('.btn-mo-display');
+    moDisplayButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            moDisplayButtons.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            moDisplayMode = btn.dataset.mode;
             updateMolecularOrbitalState();
         });
     });
@@ -1537,11 +1623,266 @@ function generateContourLines(n, l, m, Rmax, Pmax) {
 }
 
 /**
- * Aktualizuje 3D vrstevnicové čáry ve vizualizéru.
+ * Vygeneruje 3D kontury zdrojových atomových orbitalů (AO) na atomu A a atomu B.
+ * Používá odlišné kontrastní barvy pro Atom A (jantarová/oranžová) a Atom B (fialová/modrá).
+ */
+function generateAOContourLines() {
+    const vertices = [];
+    const colors = [];
+    
+    const isoVal = parseFloat(sliderBoundaryIso.value);
+    const d = molDistance;
+    const activeComps = Array.from(activeMOComponents);
+    
+    // Odlišné barvy pro zdrojové atomové orbitaly:
+    // Atom A: Jantarová zlatá / Teplá oranžová
+    const colorA_pos = { r: 1.0, g: 0.75, b: 0.1 };
+    const colorA_neg = { r: 0.92, g: 0.35, b: 0.05 };
+    
+    // Atom B: Neonová fialová / Královská modrá
+    const colorB_pos = { r: 0.75, g: 0.52, b: 0.98 };
+    const colorB_neg = { r: 0.23, g: 0.51, b: 0.96 };
+    
+    function interpolate(pA, pB, vA, vB, T) {
+        const t = (T - vA) / (vB - vA);
+        return {
+            x: pA.x + t * (pB.x - pA.x),
+            y: pA.y + t * (pB.y - pA.y)
+        };
+    }
+
+    function generateAtomContours(atomDesignator, centerZ, colPos, colNeg) {
+        let maxN = 1, maxL = 0;
+        const Z_eff = atomDesignator === 'A' ? molZ_A : molZ_B;
+
+        for (const compKey of activeComps) {
+            let n = 1, l = 0;
+            if (compKey === 'sigma_1s') { n = 1; l = 0; }
+            else if (compKey === 'sigma_2pz' || compKey === 'pi_2px' || compKey === 'pi_2py') { n = 2; l = 1; }
+            else if (compKey === 'sigma_3dz2' || compKey === 'pi_3dxz' || compKey === 'pi_3dyz' || compKey === 'delta_3dxy') { n = 3; l = 2; }
+            else if (compKey === 'custom') {
+                n = atomDesignator === 'A' ? molN_A : molN_B;
+                l = atomDesignator === 'A' ? molL_A : molL_B;
+            }
+            maxN = Math.max(maxN, n);
+            maxL = Math.max(maxL, l);
+        }
+
+        let maxPmax = 0;
+        let maxRmax = 5.0;
+
+        for (const compKey of activeComps) {
+            let n = 1, l = 0, m = 0;
+            if (compKey === 'sigma_1s') { n = 1; l = 0; m = 0; }
+            else if (compKey === 'sigma_2pz') { n = 2; l = 1; m = 0; }
+            else if (compKey === 'pi_2px') { n = 2; l = 1; m = 1; }
+            else if (compKey === 'pi_2py') { n = 2; l = 1; m = -1; }
+            else if (compKey === 'sigma_3dz2') { n = 3; l = 2; m = 0; }
+            else if (compKey === 'pi_3dxz') { n = 3; l = 2; m = 1; }
+            else if (compKey === 'pi_3dyz') { n = 3; l = 2; m = -1; }
+            else if (compKey === 'delta_3dxy') { n = 3; l = 2; m = -2; }
+            else if (compKey === 'custom') {
+                n = atomDesignator === 'A' ? molN_A : molN_B;
+                l = atomDesignator === 'A' ? molL_A : molL_B;
+                m = atomDesignator === 'A' ? molM_A : molM_B;
+            }
+            const p = getOrbitalParams(n, l, m, Z_eff);
+            maxRmax = Math.max(maxRmax, p.Rmax);
+            maxPmax = Math.max(maxPmax, p.Pmax);
+        }
+
+        const Rmax = maxRmax;
+        const Pmax = maxPmax;
+        
+        let exponent = 0.0;
+        if (maxL === 0) exponent = 3.5;
+        else if (maxL === 1) exponent = 1.5;
+        else exponent = 1.2;
+        
+        let scaleFactor = Math.pow(maxN, exponent);
+        if (maxL === 0) {
+            scaleFactor *= Math.pow(Z_eff, 2.0);
+            if (maxN === 1) scaleFactor *= 1.5;
+        }
+        
+        let thresholdVal = Math.sqrt((isoVal * Pmax) / scaleFactor);
+        const maxAllowedThresh = 0.85 * Math.sqrt(Pmax);
+        if (thresholdVal > maxAllowedThresh) {
+            thresholdVal = maxAllowedThresh;
+        }
+
+        const N_slices = 11 + maxN * 4;
+        const S = 35 + maxN * 5;
+        const axes = ['z', 'y', 'x'];
+
+        function evalAtomPsi(x, y, z) {
+            let totalPsi = 0;
+            for (const compKey of activeComps) {
+                let n = 1, l = 0, m = 0;
+                if (compKey === 'sigma_1s') { n = 1; l = 0; m = 0; }
+                else if (compKey === 'sigma_2pz') { n = 2; l = 1; m = 0; }
+                else if (compKey === 'pi_2px') { n = 2; l = 1; m = 1; }
+                else if (compKey === 'pi_2py') { n = 2; l = 1; m = -1; }
+                else if (compKey === 'sigma_3dz2') { n = 3; l = 2; m = 0; }
+                else if (compKey === 'pi_3dxz') { n = 3; l = 2; m = 1; }
+                else if (compKey === 'pi_3dyz') { n = 3; l = 2; m = -1; }
+                else if (compKey === 'delta_3dxy') { n = 3; l = 2; m = -2; }
+                else if (compKey === 'custom') {
+                    n = atomDesignator === 'A' ? molN_A : molN_B;
+                    l = atomDesignator === 'A' ? molL_A : molL_B;
+                    m = atomDesignator === 'A' ? molM_A : molM_B;
+                }
+                const relZ = z - centerZ;
+                totalPsi += waveFunction(n, l, m, x, y, relZ, Z_eff);
+            }
+            return totalPsi;
+        }
+
+        for (const axis of axes) {
+            for (let k = -(N_slices - 1) / 2; k <= (N_slices - 1) / 2; k++) {
+                const sliceOffset = (k / ((N_slices - 1) / 2)) * Rmax * 0.85;
+                for (const phaseSign of [1, -1]) {
+                    const gridValues = new Float32Array(S * S);
+                    const gridPoints = new Array(S * S);
+                    const step = (2 * Rmax) / (S - 1);
+
+                    for (let j = 0; j < S; j++) {
+                        const u = -Rmax + j * step;
+                        for (let i = 0; i < S; i++) {
+                            const v = -Rmax + i * step;
+
+                            let x = 0, y = 0, z = 0;
+                            if (axis === 'z') {
+                                x = v; y = u; z = centerZ + sliceOffset;
+                            } else if (axis === 'y') {
+                                x = v; y = sliceOffset; z = centerZ + u;
+                            } else if (axis === 'x') {
+                                x = sliceOffset; y = v; z = centerZ + u;
+                            }
+
+                            const psi = evalAtomPsi(x, y, z);
+                            const idx = i + j * S;
+                            gridValues[idx] = phaseSign * psi;
+                            gridPoints[idx] = { x: (axis === 'x' ? y : v), y: (axis === 'z' ? u : u) };
+                        }
+                    }
+
+                    for (let j = 0; j < S - 1; j++) {
+                        for (let i = 0; i < S - 1; i++) {
+                            const idx0 = i + j * S;
+                            const idx1 = (i + 1) + j * S;
+                            const idx2 = (i + 1) + (j + 1) * S;
+                            const idx3 = i + (j + 1) * S;
+
+                            const v0 = gridValues[idx0];
+                            const v1 = gridValues[idx1];
+                            const v2 = gridValues[idx2];
+                            const v3 = gridValues[idx3];
+
+                            let code = 0;
+                            if (v0 >= thresholdVal) code |= 1;
+                            if (v1 >= thresholdVal) code |= 2;
+                            if (v2 >= thresholdVal) code |= 4;
+                            if (v3 >= thresholdVal) code |= 8;
+
+                            if (code === 0 || code === 15) continue;
+
+                            let e0, e1, e2, e3;
+                            const p0 = gridPoints[idx0];
+                            const p1 = gridPoints[idx1];
+                            const p2 = gridPoints[idx2];
+                            const p3 = gridPoints[idx3];
+
+                            if ((v0 >= thresholdVal) !== (v1 >= thresholdVal)) e0 = interpolate(p0, p1, v0, v1, thresholdVal);
+                            if ((v1 >= thresholdVal) !== (v2 >= thresholdVal)) e1 = interpolate(p1, p2, v1, v2, thresholdVal);
+                            if ((v2 >= thresholdVal) !== (v3 >= thresholdVal)) e2 = interpolate(p2, p3, v2, v3, thresholdVal);
+                            if ((v3 >= thresholdVal) !== (v0 >= thresholdVal)) e3 = interpolate(p3, p0, v3, v0, thresholdVal);
+
+                            const color = phaseSign > 0 ? colPos : colNeg;
+
+                            const addSegment = (ptA, ptB) => {
+                                if (!ptA || !ptB) return;
+                                let ax = 0, ay = 0, az = 0;
+                                let bx = 0, by = 0, bz = 0;
+
+                                if (axis === 'z') {
+                                    ax = ptA.x; ay = ptA.y; az = centerZ + sliceOffset;
+                                    bx = ptB.x; by = ptB.y; bz = centerZ + sliceOffset;
+                                } else if (axis === 'y') {
+                                    ax = ptA.x; ay = sliceOffset; az = centerZ + ptA.y;
+                                    bx = ptB.x; by = sliceOffset; bz = centerZ + ptB.y;
+                                } else if (axis === 'x') {
+                                    ax = sliceOffset; ay = ptA.x; az = centerZ + ptA.y;
+                                    bx = sliceOffset; by = ptB.x; bz = centerZ + ptB.y;
+                                }
+
+                                vertices.push(ax, ay, az, bx, by, bz);
+                                colors.push(color.r, color.g, color.b, color.r, color.g, color.b);
+                            };
+
+                            switch (code) {
+                                case 1:  addSegment(e3, e0); break;
+                                case 2:  addSegment(e0, e1); break;
+                                case 3:  addSegment(e3, e1); break;
+                                case 4:  addSegment(e1, e2); break;
+                                case 5:  addSegment(e3, e2); addSegment(e0, e1); break;
+                                case 6:  addSegment(e0, e2); break;
+                                case 7:  addSegment(e3, e2); break;
+                                case 8:  addSegment(e2, e3); break;
+                                case 9:  addSegment(e0, e2); break;
+                                case 10: addSegment(e0, e3); addSegment(e1, e2); break;
+                                case 11: addSegment(e1, e2); break;
+                                case 12: addSegment(e1, e3); break;
+                                case 13: addSegment(e0, e1); break;
+                                case 14: addSegment(e0, e3); break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    generateAtomContours('A', -d / 2, colorA_pos, colorA_neg);
+    generateAtomContours('B', +d / 2, colorB_pos, colorB_neg);
+
+    return { vertices, colors };
+}
+
+/**
+ * Aktualizuje 3D vrstevnicové čáry ve vizualizéru pro MO i zdrojové AO.
  */
 function updateBoundaryContours() {
-    const contourData = generateContourLines(currentN, currentL, currentM, Rmax, Pmax);
-    visualizer.updateContourLines(contourData.vertices, contourData.colors);
+    const isShellVisible = toggleBoundary.checked;
+    
+    if (currentMode === 'atomic') {
+        const contourData = generateContourLines(currentN, currentL, currentM, Rmax, Pmax);
+        visualizer.updateContourLines(contourData.vertices, contourData.colors);
+        visualizer.toggleBoundaryShell(isShellVisible);
+        visualizer.toggleAOBoundaryShell(false);
+    } else {
+        // Molekulový režim
+        if (moDisplayMode === 'mo_only') {
+            const contourData = generateContourLines(molN_A, molL_A, molM_A, Rmax, Pmax);
+            visualizer.updateContourLines(contourData.vertices, contourData.colors);
+            visualizer.toggleBoundaryShell(isShellVisible);
+            visualizer.toggleAOBoundaryShell(false);
+        } else if (moDisplayMode === 'mo_and_ao') {
+            const contourData = generateContourLines(molN_A, molL_A, molM_A, Rmax, Pmax);
+            visualizer.updateContourLines(contourData.vertices, contourData.colors);
+            visualizer.toggleBoundaryShell(isShellVisible);
+            
+            const aoContourData = generateAOContourLines();
+            visualizer.updateAOContourLines(aoContourData.vertices, aoContourData.colors);
+            visualizer.toggleAOBoundaryShell(isShellVisible);
+        } else if (moDisplayMode === 'ao_only') {
+            visualizer.toggleBoundaryShell(false);
+            
+            const aoContourData = generateAOContourLines();
+            visualizer.updateAOContourLines(aoContourData.vertices, aoContourData.colors);
+            visualizer.toggleAOBoundaryShell(isShellVisible);
+        }
+    }
 }
 
 /**

@@ -161,10 +161,29 @@ export class OrbitalVisualizer {
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             linewidth: 1.5
-        });
-        
         this.contourLines = new THREE.LineSegments(this.contourGeometry, this.contourMaterial);
         this.scene.add(this.contourLines);
+
+        // Inicializace 3D obrysového/konturového modelu pro zdrojové atomové orbitaly (AO)
+        this.aoContourGeometry = new THREE.BufferGeometry();
+        this.aoContourPositions = new Float32Array(this.maxContourVertices * 3);
+        this.aoContourColors = new Float32Array(this.maxContourVertices * 3);
+
+        this.aoContourGeometry.setAttribute('position', new THREE.BufferAttribute(this.aoContourPositions, 3));
+        this.aoContourGeometry.setAttribute('color', new THREE.BufferAttribute(this.aoContourColors, 3));
+        this.aoContourGeometry.setDrawRange(0, 0);
+        
+        this.aoContourMaterial = new THREE.LineBasicMaterial({
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.75,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            linewidth: 1.5
+        });
+        
+        this.aoContourLines = new THREE.LineSegments(this.aoContourGeometry, this.aoContourMaterial);
+        this.scene.add(this.aoContourLines);
     }
 
     /**
@@ -236,6 +255,13 @@ export class OrbitalVisualizer {
     }
 
     /**
+     * Přepne viditelnost obrysového modelu zdrojových atomových orbitalů (AO).
+     */
+    toggleAOBoundaryShell(visible) {
+        this.aoContourLines.visible = visible;
+    }
+
+    /**
      * Vykreslí čáry tvořící 3D obrysový (konturový) model orbitalu.
      */
     updateContourLines(verticesData, colorsData) {
@@ -251,6 +277,24 @@ export class OrbitalVisualizer {
         this.contourGeometry.computeBoundingSphere();
         this.contourGeometry.computeBoundingBox();
         this.contourGeometry.setDrawRange(0, count / 3);
+    }
+
+    /**
+     * Vykreslí čáry tvořící 3D obrysový (konturový) model zdrojových atomových orbitalů (AO).
+     */
+    updateAOContourLines(verticesData, colorsData) {
+        const count = Math.min(verticesData.length, this.maxContourVertices * 3);
+        
+        for (let i = 0; i < count; i++) {
+            this.aoContourPositions[i] = verticesData[i];
+            this.aoContourColors[i] = colorsData[i];
+        }
+        
+        this.aoContourGeometry.attributes.position.needsUpdate = true;
+        this.aoContourGeometry.attributes.color.needsUpdate = true;
+        this.aoContourGeometry.computeBoundingSphere();
+        this.aoContourGeometry.computeBoundingBox();
+        this.aoContourGeometry.setDrawRange(0, count / 3);
     }
 
     /**
@@ -272,6 +316,11 @@ export class OrbitalVisualizer {
                 this.contourMaterial.opacity = 0.7; // Čáry jsou ve světlém režimu lépe vidět s vyšší opacitou
                 this.contourMaterial.needsUpdate = true;
             }
+            if (this.aoContourMaterial) {
+                this.aoContourMaterial.blending = THREE.NormalBlending;
+                this.aoContourMaterial.opacity = 0.85;
+                this.aoContourMaterial.needsUpdate = true;
+            }
             
             const gridVisible = this.gridHelper.visible;
             this.scene.remove(this.gridHelper);
@@ -290,6 +339,11 @@ export class OrbitalVisualizer {
                 this.contourMaterial.blending = THREE.AdditiveBlending;
                 this.contourMaterial.opacity = 0.6;
                 this.contourMaterial.needsUpdate = true;
+            }
+            if (this.aoContourMaterial) {
+                this.aoContourMaterial.blending = THREE.AdditiveBlending;
+                this.aoContourMaterial.opacity = 0.8;
+                this.aoContourMaterial.needsUpdate = true;
             }
             
             const gridVisible = this.gridHelper.visible;
