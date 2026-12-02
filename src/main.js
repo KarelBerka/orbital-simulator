@@ -211,6 +211,7 @@ let autoGenInterval = null;
 let slicePlane = 'xy';
 let currentLang = 'cs';
 let isModalOpen = false;
+let orbitalSampleMilestoneTracked = false;
 
 // Globální stav pro molekulový režim
 let molN_A = 1, molL_A = 0, molM_A = 0;
@@ -221,6 +222,19 @@ let molCombination = 'bonding'; // 'bonding' nebo 'antibonding'
 let molBondType = 'custom'; // 'custom', 'single', 'double', 'triple', 'quadruple'
 let activeMOComponents = new Set(['custom']);
 let moDisplayMode = 'mo_only'; // 'mo_only', 'mo_and_ao', 'ao_only'
+
+function getAnalyticsLevel() {
+    if (currentMode === 'atomic') {
+        const label = ORBITAL_NAMES[currentL]?.[currentM] || currentM;
+        return `atomic:${currentN}${label}`;
+    }
+    if (activeMOComponents.has('custom') && activeMOComponents.size === 1) {
+        const labelA = ORBITAL_NAMES[molL_A]?.[molM_A] || molM_A;
+        const labelB = ORBITAL_NAMES[molL_B]?.[molM_B] || molM_B;
+        return `molecular:${molN_A}${labelA}_${molCombination}_${molN_B}${labelB}`;
+    }
+    return `molecular:${Array.from(activeMOComponents).join('+')}`;
+}
 
 // Elementy UI (původní atomové)
 const selectN = document.getElementById('select-n');
@@ -583,6 +597,7 @@ function setupPhysicsControls() {
             currentZ = 1;
             
             updateOrbitalState(n, l, m);
+            window.GameAnalytics && window.GameAnalytics.start(getAnalyticsLevel());
         });
     });
 
@@ -696,6 +711,7 @@ function setupPhysicsControls() {
             
             syncUIComponentButtons();
             updateMolecularOrbitalState();
+            window.GameAnalytics && window.GameAnalytics.start(getAnalyticsLevel());
         });
     });
 
@@ -760,6 +776,7 @@ function setupPhysicsControls() {
             molPresetButtons.forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             applyMolecularPreset(btn.dataset.preset);
+            window.GameAnalytics && window.GameAnalytics.start(getAnalyticsLevel());
         });
     });
 
@@ -770,12 +787,24 @@ function setupPhysicsControls() {
     });
 
     // Simulace - Tlačítka
-    btnAdd1.addEventListener('click', () => addElectrons(1));
-    btnAdd100.addEventListener('click', () => addElectrons(100));
-    btnAdd1000.addEventListener('click', () => addElectrons(1000));
+    const handleAddClick = (count) => {
+        if (visualizer && visualizer.pointCount === 0) {
+            window.GameAnalytics && window.GameAnalytics.start(getAnalyticsLevel());
+        }
+        addElectrons(count);
+    };
+    btnAdd1.addEventListener('click', () => handleAddClick(1));
+    btnAdd100.addEventListener('click', () => handleAddClick(100));
+    btnAdd1000.addEventListener('click', () => handleAddClick(1000));
+    toggleAuto.addEventListener('change', () => {
+        if (toggleAuto.checked) {
+            window.GameAnalytics && window.GameAnalytics.start(getAnalyticsLevel());
+        }
+    });
     
     btnClear.addEventListener('click', () => {
         visualizer.clearPoints();
+        orbitalSampleMilestoneTracked = false;
         updatePointCountUI();
         triggerFaviconUpdate();
     });
@@ -886,6 +915,7 @@ function setMode(mode) {
         // Nastavit stav molekulového orbitalu
         updateMolecularOrbitalState();
     }
+    window.GameAnalytics && window.GameAnalytics.start(getAnalyticsLevel());
 }
 
 function setBondTypeToCustom() {
@@ -986,6 +1016,7 @@ function updateMolecularOrbitalState() {
     
     // Smazání bodů
     visualizer.clearPoints();
+    orbitalSampleMilestoneTracked = false;
     updatePointCountUI();
     
     // Aktualizace 2D řezu
@@ -1171,6 +1202,7 @@ function updateOrbitalState(n, l, m) {
     
     // Smazání stávajících bodů
     visualizer.clearPoints();
+    orbitalSampleMilestoneTracked = false;
     updatePointCountUI();
     
     // Aktualizace 2D řezu
@@ -1207,6 +1239,10 @@ function addElectrons(count) {
         visualizer.addPoint(pt.x, pt.y, pt.z, pt.phase, scale);
     }
     updatePointCountUI();
+    if (!orbitalSampleMilestoneTracked && visualizer.pointCount >= 1000) {
+        orbitalSampleMilestoneTracked = true;
+        window.GameAnalytics && window.GameAnalytics.complete(getAnalyticsLevel());
+    }
     triggerFaviconUpdate();
 }
 
